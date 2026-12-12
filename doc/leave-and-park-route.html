@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leave and park autonomous</title>
+<meta name="claude:search" content="An interactive explainer of FTC BIOBUZZ 2026-2027 autonomous routines built with Pedro Pathing: a 28-point Hive Tip route (launch pollen into the upward cell, optional garden reload, park in the Loading Zone) and an 8-point Leave and Park route. It shows the official top-down field with tiles, Loading Zones, Gardens, Flowers and the Hive, an animated robot, a score counter, a match timeline and the planner's state machine.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Archivo:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e0f12);--ink:light-dark(#111216,#eceef2);--mute:light-dark(#5b606b,#a3a8b3);--tile:light-dark(#d9dbe0,#2a2d33);--tile2:light-dark(#cfd2d8,#24272d);--line:light-dark(#b9bdc6,#3b3f47);--blue:#1f5bd8;--red:#e0262b;--acc:#f5b400;--card:light-dark(#f3f4f6,#17191d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2{font-family:Archivo,system-ui,sans-serif;font-stretch:112%;font-weight:800;line-height:1.05;margin:0 0 .4em}
+h1{font-size:clamp(32px,5vw,52px)}
+h2{font-size:clamp(24px,3vw,34px)}
+p{max-width:68ch;margin:0 0 1em}
+.lede{font-size:18px;color:var(--mute)}
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:start}
+@media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr)}}
+figure{margin:0}
+svg.field{width:100%;height:auto;display:block;border-radius:6px}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
+button{font:600 16px Archivo,sans-serif;min-height:44px;padding:0 18px;border-radius:6px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button#b-blue[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+button#b-red[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+button#b-play{background:var(--acc);border-color:var(--acc);color:#111}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+label{font-weight:600}
+input[type=range]{width:min(220px,100%);height:44px;accent-color:var(--acc)}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
+.readout{font-family:Archivo,sans-serif;font-stretch:112%;font-weight:800;font-size:28px;line-height:1}
+.state{display:inline-block;padding:4px 10px;border-radius:4px;background:var(--acc);color:#111;font-weight:600}
+.score{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:6px 0 4px}
+.score .readout{font-size:clamp(44px,6vw,64px);color:var(--acc)}
+.score span{color:var(--mute);font-size:15px}
+.poses{width:100%;border-collapse:collapse;margin-top:10px}
+.poses th,.poses td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line)}
+.poses th{font-size:14px;color:var(--mute);font-weight:600}
+.tl{margin-top:16px}
+.bar{display:flex;height:34px;border-radius:5px;overflow:hidden;background:var(--card);border:1px solid var(--line);position:relative}
+.bar div{display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;border-right:1px solid var(--bg)}
+.ticks{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:4px}
+.small{font-size:14px;color:var(--mute);margin-top:6px}
+.dark{background:#111216;color:#eceef2}
+.dark p.m{color:#a3a8b3}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:20px}
+@media(max-width:900px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.steps{grid-template-columns:minmax(0,1fr)}}
+.step{background:#1b1d22;border-radius:8px;padding:16px}
+.step h3{margin:0 0 6px;font-size:19px;font-stretch:112%;font-weight:800}
+.step .go{font-size:14px;color:#f5b400;font-weight:600;margin-top:10px}
+.step.on{outline:3px solid #f5b400}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,4vw,56px)}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
+ul,ol{padding-left:1.2em;margin:0}
+li{margin-bottom:.55em;max-width:66ch}
+.big{font-family:Archivo,sans-serif;font-stretch:112%;font-weight:800;font-size:clamp(34px,5vw,56px);line-height:1}
+.big.a{color:var(--acc)}
+.figs{display:flex;flex-wrap:wrap;gap:22px 44px;margin:18px 0 6px}
+.figs span{display:block;font-size:14px;color:var(--mute)}
+.pts{display:grid;gap:8px;margin:14px 0 8px;max-width:620px}
+.pts .row{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3em;gap:10px;align-items:center;font-weight:600}
+.pts .fill{height:22px;border-radius:4px}
+code{font-size:15px;background:var(--card);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.warn{border-left:4px solid var(--acc);padding:10px 14px;background:var(--card);border-radius:0 6px 6px 0;max-width:68ch}
+.scroll{overflow-x:auto}
+table.cal{border-collapse:collapse;width:100%;min-width:520px}
+table.cal td,table.cal th{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+table.cal th{font-size:14px;color:var(--mute)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<section class="band">
+<div class="wrap hero">
+  <figure>
+    <svg class="field" id="field" viewBox="0 0 144 144" role="img" aria-label="Top-down BIOBUZZ field with the selected autonomous route: the robot starts in front of its Hive on the audience wall, shoots pollen into the upward cell, optionally reloads from its Garden, then goes around the Hive frame to park partly in its Loading Zone">
+      <g id="tiles"></g>
+      <g id="elems"></g>
+      <g id="hive"></g>
+      <rect x="0.5" y="0.5" width="143" height="143" fill="none" stroke="var(--line)" stroke-width="1"/>
+      <g id="route"></g>
+      <g id="shots"></g>
+      <g id="robot"></g>
+    </svg>
+    <figcaption>BIOBUZZ field as in the manual's Figure 9-5: audience at the bottom, red alliance wall on the left. Coordinates in inches from the A1 corner. The outlined cell is the one facing up. Flower and Hive positions are traced from the manual's figures (about ±2 in). Animation shows the order of moves, not real speed.</figcaption>
+  </figure>
+
+  <div>
+    <h1 id="title">One Hive tip, then park: 28 points in AUTO</h1>
+    <p class="lede" id="lede"></p>
+
+    <div class="ctrl" role="group" aria-label="Routine">
+      <button id="b-tip" aria-pressed="true">Hive Tip · 28</button>
+      <button id="b-lp" aria-pressed="false">Leave &amp; Park · 8</button>
+    </div>
+    <div class="ctrl" role="group" aria-label="Alliance and playback">
+      <button id="b-red" aria-pressed="true">Red</button>
+      <button id="b-blue" aria-pressed="false">Blue</button>
+      <button id="b-play">Play route</button>
+    </div>
+    <div class="ctrl">
+      <label for="delay">Start delay</label>
+      <input type="range" id="delay" min="0" max="10" step="1" value="0">
+      <span class="readout" id="delay-out">0 s</span>
+      <span id="garden-ctl"><input type="checkbox" id="garden" checked> <label for="garden">Garden reload</label></span>
+    </div>
+
+    <div class="score"><span class="readout" id="score">0</span><span id="score-note">points so far</span></div>
+    <p>State: <span class="state" id="state">INIT</span> &nbsp; <span id="pose" style="color:var(--mute)"></span></p>
+
+    <table class="poses">
+      <thead><tr><th>Point</th><th>x (in)</th><th>y (in)</th><th>Heading</th></tr></thead>
+      <tbody id="poses"></tbody>
+    </table>
+
+    <div class="tl">
+      <div class="bar" id="bar"></div>
+      <div class="ticks"><span>0 s</span><span>10 s</span><span>20 s</span><span>30 s</span></div>
+      <p class="small" id="bar-note"></p>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="band dark">
+<div class="wrap">
+  <h2 id="plan-title">The planner never gives up the 8 parking points</h2>
+  <p class="m" id="plan-note"></p>
+  <div class="steps" id="steps"></div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+  <h2>Where the 28 points come from</h2>
+  <div class="pts">
+    <div class="row"><span>HIVE TIP</span><div class="fill" style="width:100%;background:var(--acc)"></div><span>20</span></div>
+    <div class="row"><span>AUTO PARK</span><div class="fill" style="width:25%;background:var(--red)"></div><span>5</span></div>
+    <div class="row"><span>LEAVE</span><div class="fill" style="width:15%;background:var(--ink)"></div><span>3</span></div>
+  </div>
+  <p class="small">Point values from Table 10-2 of the BIOBUZZ manual (TU13). TIP points count once per tip for the alliance, so one tip by either robot gives the 20.</p>
+
+  <div class="cols" style="margin-top:28px">
+    <div>
+      <h2>What the manual says about the Hive</h2>
+      <ul>
+        <li><b>Which cell is up at the start (10.3.1):</b> Red's audience-side cell (tile C3), holding 3 red Nectar. Blue's back cell (tile D4). The route aims at that cell.</li>
+        <li><b>AprilTags (9.9):</b> the Red up cell carries IDs 34–37, the Blue up cell 42–45. The camera uses them to correct the aim and set the shooter speed by distance.</li>
+        <li><b>Opening height (9.6):</b> 53.5 to 65.6 in above the tiles, tilted 30°, 20 × 14 in. The launch spot is about 36 in away horizontally.</li>
+        <li><b>How many balls tip it:</b> the manual only says "when enough". That's why the route can reload the 4 Pollen from your own Garden for a second volley. Measure the real number on a practice Hive.</li>
+        <li><b>G417:</b> launching into the up cell is the only legal way to tip. Never push or ram the Hive frame.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>The rules every pose respects</h2>
+      <ul>
+        <li><b>Start (G304):</b> in front of the Hive, back on the audience wall in tile C1 (Blue: back wall, tile D6). That is touching the wall, on your side, outside the Loading Zone, clear of Flowers, with exactly 4 preloaded Pollen.</li>
+        <li><b>Your side only (G402):</b> every pose and every leg of the path stays in columns A–C (Red) or D–F (Blue), and clear of the Hive frame. A straight line from the launch spot to the Loading Zone would clip the frame's corner, so Park goes through the Via point.</li>
+        <li><b>Your own Garden:</b> red Garden is tile A1 on the audience wall, blue is F6. Taking its Pollen costs at most 4 Garden points at the end of the match, against the chance of the 20-point tip.</li>
+        <li><b>LEAVE + PARK (10.5.4):</b> the Park pose is inside the Loading Zone and 5 in off the wall, so it earns both.</li>
+        <li><b>Blue = Red rotated 180°.</b> Change only the <code>RED_*</code> poses in the code.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="band" style="background:var(--card)">
+<div class="wrap">
+  <h2>Calibrate these on your robot before a match</h2>
+  <p>The code compiles and every pose was checked against the manual, but the shooting part depends on your mechanism, which I couldn't see. These constants in <code>HiveTipAuto.java</code> need real values:</p>
+  <div class="scroll">
+  <table class="cal">
+    <thead><tr><th>Constant</th><th>Now</th><th>What to do</th></tr></thead>
+    <tbody>
+      <tr><td><code>SHOOTER_HEADING_OFFSET</code></td><td>0°</td><td>Set to 180° if the shooter fires out of the back of the robot.</td></tr>
+      <tr><td><code>INTAKE_HEADING_OFFSET</code></td><td>0°</td><td>Set to 180° if the intake is on the back, so the robot faces the Garden with it.</td></tr>
+      <tr><td><code>FEED_TIME_S</code>, <code>FEED_RESET_S</code>, <code>FEED_INTAKE_POWER</code></td><td>0.35 s, 0.30 s, 1.0</td><td>How one ball is pushed into the shooter. Uses the intake plus the "palo" servos at the PrincipalA DPAD positions. Change if your feeder works differently.</td></tr>
+      <tr><td><code>DEFAULT_RPM</code> and the RPM table</td><td>2750, table in PruebaCCamara</td><td>Find the RPM that lands Pollen in the up cell from the launch spot.</td></tr>
+      <tr><td><code>CAMERA_YAW_OFFSET_DEG</code></td><td>0°</td><td>Angle between the camera and the shooter.</td></tr>
+      <tr><td>Balls needed to tip</td><td>not in manual</td><td>Count on a practice Hive. If 4 preloads are enough, turn the Garden reload off with X during INIT and it saves about 10 s.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap cols">
+  <div>
+    <h2>Before every match</h2>
+    <ol>
+      <li>Run <b>Motor Direction Test</b> after any wiring change.</li>
+      <li>Choose <b>Hive Tip 28 ROJO</b> or <b>AZUL</b>, or <b>Leave &amp; Park</b> if your partner is the one tipping.</li>
+      <li><b>Hive Tip:</b> load exactly 4 Pollen. Place the robot in front of the Hive, back flat on the audience wall (Red, tile C1) or the back wall (Blue, tile D6), centre 59.25 in from your alliance wall, facing the Hive. <b>Leave &amp; Park:</b> back on your alliance wall, tile A4 (Red) or F3 (Blue).</li>
+      <li>During INIT: DPAD up/down sets the start delay (Hive Tip starts at 0 s, Leave &amp; Park at 15 s), X turns the Garden reload on or off. Check the telemetry says the camera is ready.</li>
+      <li>Agree with your partner: only one robot should use your Garden, and both can park partly in the same Loading Zone.</li>
+    </ol>
+  </div>
+  <div>
+    <h2>Safety built into the planner</h2>
+    <ul>
+      <li><b>Park reserve:</b> at 25 s it drops whatever it is doing and drives to the Loading Zone, so a slow volley never costs LEAVE + PARK.</li>
+      <li><b>Garden only if 12 s or more remain</b> after the first volley.</li>
+      <li><b>Time limits:</b> 4 s per drive, 2.5 s to collect, 1.2 s max wait for shooter speed per shot.</li>
+      <li><b>Without a camera</b> it still shoots, using the planned heading and 2750 RPM.</li>
+      <li>Code: <code>HiveTipAuto.java</code>, <code>HiveTipAutoRed.java</code>, <code>HiveTipAutoBlue.java</code>; Leave &amp; Park in <code>LeaveAndPark*.java</code>.</li>
+    </ul>
+  </div>
+</div>
+</section>
+
+<script>
+{
+const F = 144, sy = y => F - y, $ = id => document.getElementById(id);
+const R = '#e0262b', B = '#1f5bd8';
+const CELL = {x:59.25, y:60};
+
+const ROUTINES = {
+  tip: {
+    title: 'One Hive tip, then park: 28 points in AUTO',
+    lede: 'Starts in front of the Hive: back on the audience wall in tile C1, lined up with the upward Red cell. Drives 17 in straight forward, aims with the camera, fires the 4 preloaded Pollen from 34 in, reloads from the Garden if needed, then parks in the Loading Zone off the wall. TIP 20 + PARK 5 + LEAVE 3.',
+    pts: [
+      {n:'Start',   x:59.25, y:9,   h:90,  lx:11, ly:3},
+      {n:'Launch',  x:59.25, y:26,  h:90,  lx:11, ly:2},
+      {n:'Garden',  x:10,    y:26,  h:-90, lx:5,  ly:-4},
+      {n:'Collect', x:10,    y:11,  h:-90, lx:5,  ly:-6},
+      {n:'Via',     x:30,    y:40,  h:45,  lx:4,  ly:-4},
+      {n:'Park',    x:14,    y:106, h:0,   lx:3,  ly:9}
+    ],
+    seq: g => [
+      ['TO_LAUNCH', 0, 1, 1.0], ['AIM', 1, 1, 1.2], ['SHOOT', 1, 1, 3.8],
+      ...(g ? [['TO_GARDEN', 1, 2, 2.0], ['COLLECT', 2, 3, 2.0], ['BACK_TO_LAUNCH', 3, 1, 2.3], ['AIM', 1, 1, 1.0], ['SHOOT', 1, 1, 3.4]] : []),
+      ['PARK', 1, 4, 1.6], ['PARK', 4, 5, 2.6]
+    ],
+    planTitle: 'The planner never gives up the 8 parking points',
+    planNote: 'Every loop runs follower.update() and checks one condition. The shooter spins up while the robot drives, and from 25 s on the planner drops any task and parks, so a missed tip still scores LEAVE + PARK.',
+    steps: [
+      {s:'DELAY', t:'Wait', d:'Waits for the start delay chosen in INIT (0–10 s).', go:'Delay over → drive, shooter starts spinning'},
+      {s:'TO_LAUNCH', t:'To launch', d:'17 in straight off the audience wall, already facing the up cell. No turning needed.', go:'Arrived or 4 s → Aim'},
+      {s:'AIM', t:'Aim', d:'Looks for AprilTags 34–37 (Blue 42–45). If seen, turns by the bearing and sets RPM from the distance.', go:'Settled or 0.8 s → Shoot'},
+      {s:'SHOOT', t:'Shoot', d:'For each ball: wait for RPM (max 1.2 s), push for 0.35 s, reset 0.3 s.', go:'4 shots done → Garden or Park'},
+      {s:'TO_GARDEN', t:'To Garden', d:'Only if reload is on and 12 s or more remain. Faces the audience wall with the intake.', go:'Arrived → Collect'},
+      {s:'COLLECT', t:'Collect', d:'Creeps 15 in at 35% power with the intake on, sweeping the 4 Garden Pollen.', go:'Done or 2.5 s → back to launch'},
+      {s:'BACK_TO_LAUNCH', t:'Back', d:'Returns to the launch spot, intake still running, then aims and shoots again.', go:'Arrived → Aim → Shoot'},
+      {s:'PARK', t:'Park', d:'Goes around the Hive frame through the Via point (30, 40), then into the Loading Zone 5 in off the wall. Also triggered by the 25 s reserve.', go:'Arrived or 6 s → Done'}
+    ],
+    barNote: 'Estimated durations at 70% drive power; the real ones depend on your robot. The line at 25 s is the park reserve.'
+  },
+  lp: {
+    title: 'Off the wall, into the Loading Zone: 8 points',
+    lede: 'The simple route for when your partner does the tip. It waits 15 s by default, so your partner has the first half of AUTO to themselves, then drives 15 in off the wall and a short diagonal into the Loading Zone. LEAVE 3 + PARK 5.',
+    pts: [
+      {n:'Start', x:9,  y:84,  h:0, lx:3, ly:-7},
+      {n:'Leave', x:24, y:84,  h:0, lx:3, ly:-7},
+      {n:'Park',  x:14, y:106, h:0, lx:3, ly:9}
+    ],
+    seq: () => [['LEAVE', 0, 1, 1.0], ['PARK', 1, 2, 1.2]],
+    planTitle: 'Four steps, each with a time limit',
+    planNote: 'Each move has a 4 s limit, so a robot blocked by another one gives up instead of pushing until the end of AUTO.',
+    steps: [
+      {s:'DELAY', t:'Wait 15 s', d:'Waits 15 s by default, half of AUTO, so it never gets in your partner\'s way. DPAD up/down in INIT changes it (0–20 s).', go:'Delay over → Leave'},
+      {s:'LEAVE', t:'Leave', d:'15 in straight off the alliance wall.', go:'Done or 4 s → Park, if 3 s remain'},
+      {s:'PARK', t:'Park', d:'24 in diagonal into the Loading Zone, holds the point.', go:'Done or 4 s → Done'},
+      {s:'DONE', t:'Done', d:'Stops and stays still; result on the Driver Station.', go:'Until AUTO ends'}
+    ],
+    barNote: 'Default 15 s wait, then about 2 s of driving. Each move has a 4 s limit, so even the worst case ends by about 23 s.'
+  }
+};
+
+let routine = 'tip', red = true, anim = null, tipped = false;
+
+const rot = p => ({...p, x:F - p.x, y:F - p.y, h:p.h + 180, lx:-p.lx, ly:-p.ly});
+const pts = () => red ? ROUTINES[routine].pts : ROUTINES[routine].pts.map(rot);
+const col = () => red ? R : B;
+const garden = () => routine === 'tip' && $('garden').checked;
+const cellPos = () => red ? CELL : {x:F - CELL.x, y:F - CELL.y};
+
+const rect = (x, y, w, h, fill, op, stroke, sw) => `<rect x="${x}" y="${sy(y + h)}" width="${w}" height="${h}" fill="${fill}" fill-opacity="${op}" ${stroke ? `stroke="${stroke}" stroke-width="${sw || 1}"` : ''}/>`;
+const txt = (x, y, t, a, sz) => `<text x="${x}" y="${sy(y)}" font-size="${sz || 4.2}" font-weight="600" fill="currentColor" text-anchor="${a || 'middle'}">${t}</text>`;
+const flower = (x, y) => `<circle cx="${x}" cy="${sy(y)}" r="3.2" fill="#f5b400" stroke="currentColor" stroke-width="0.5"/>`;
+
+$('tiles').innerHTML = Array.from({length:36}, (_, i) => {
+  const c = i % 6, r = Math.floor(i / 6);
+  return `<rect x="${c*24}" y="${r*24}" width="24" height="24" fill="var(${(c + r) % 2 ? '--tile2' : '--tile'})" stroke="var(--line)" stroke-width="0.4"/>`;
+}).join('');
+
+$('elems').innerHTML =
+  rect(0, 96.5, 11, 23, R, 0.35, R) + txt(13, 121.5, 'Red loading zone', 'start') +
+  rect(133, 24.5, 11, 23, B, 0.35, B) + txt(131, 19.5, 'Blue loading zone', 'end') +
+  rect(0, 0, 23, 2, R, 1) + txt(26, 4.5, 'Red garden', 'start') +
+  rect(121, 142, 23, 2, B, 1) + txt(118, 137.5, 'Blue garden', 'end') +
+  rect(48, 54, 48, 36, 'currentColor', 0.06, 'currentColor', 0.6) + txt(72, 48.5, 'Hive') +
+  flower(1.8, 48) + flower(48, 142.2) + flower(142.2, 96) + flower(96, 1.8) +
+  ['A','B','C','D','E','F'].map((c, i) => `<text x="${i*24 + 12}" y="${sy(18)}" font-size="4" fill="var(--mute)" text-anchor="middle">${c}</text>`).join('') +
+  [1,2,3,4,5,6].map(r => `<text x="2" y="${sy((r - 1)*24 + 12)}" font-size="4" fill="var(--mute)">${r}</text>`).join('');
+
+function drawHive() {
+  // Red: audience cell (y 57-71) up at start; Blue: back cell (y 73-87) up at start. A tip swaps them.
+  const redUpLow = !tipped || !red, blueUpHigh = !tipped || red;
+  const cell = (x, y, c, up) => rect(x, y, 20, 14, c, up ? 0.75 : 0.3, up ? '#f5b400' : null, 1.4);
+  $('hive').innerHTML =
+    cell(50, 57, R, redUpLow) + cell(50, 73, R, !redUpLow) +
+    cell(74, 73, B, blueUpHigh) + cell(74, 57, B, !blueUpHigh) +
+    (tipped ? `<text x="72" y="${sy(98)}" font-size="7" font-weight="800" fill="#f5b400" stroke="#111" stroke-width="0.3" text-anchor="middle">TIP +20</text>` : '');
+}
+
+function drawRoute() {
+  const p = pts(), c = col(), seq = ROUTINES[routine].seq(garden());
+  const used = new Set(seq.flatMap(s => [s[1], s[2]]));
+  const segs = seq.filter(s => s[1] !== s[2]).map(s => `<line x1="${p[s[1]].x}" y1="${sy(p[s[1]].y)}" x2="${p[s[2]].x}" y2="${sy(p[s[2]].y)}" stroke="${c}" stroke-width="1.4" stroke-dasharray="3 2"/>`).join('');
+  const aim = routine === 'tip' ? `<line x1="${p[1].x}" y1="${sy(p[1].y)}" x2="${cellPos().x}" y2="${sy(cellPos().y)}" stroke="#f5b400" stroke-width="0.9" stroke-dasharray="1.5 1.5"/>` : '';
+  const dots = p.map((q, i) => used.has(i) ? `<circle cx="${q.x}" cy="${sy(q.y)}" r="2" fill="${c}"/><text x="${q.x + q.lx}" y="${sy(q.y) + q.ly}" font-size="4.6" font-weight="600" fill="currentColor" text-anchor="${q.lx >= 0 ? 'start' : 'end'}">${q.n}</text>` : '').join('');
+  $('route').innerHTML = aim + segs + dots;
+  $('poses').innerHTML = p.filter((_, i) => used.has(i)).map(q => `<tr><td>${q.n}</td><td>${q.x.toFixed(1)}</td><td>${q.y.toFixed(1)}</td><td>${Math.round(((q.h % 360) + 540) % 360 - 180)}°</td></tr>`).join('');
+  placeRobot(p[0].x, p[0].y, p[0].h);
+}
+
+function placeRobot(x, y, h) {
+  $('robot').innerHTML = `<g transform="translate(${x} ${sy(y)}) rotate(${-h})">
+      <rect x="-9" y="-9" width="18" height="18" rx="2" fill="${col()}" fill-opacity="0.88" stroke="currentColor" stroke-width="0.6"/>
+      <polygon points="9,0 3,-4 3,4" fill="#fff"/></g>`;
+  $('pose').textContent = `(${x.toFixed(1)}, ${y.toFixed(1)}, ${Math.round(((h % 360) + 540) % 360 - 180)}°)`;
+}
+
+function setScore(n, note) { $('score').textContent = n; $('score-note').textContent = note; }
+
+function setState(s) {
+  $('state').textContent = s;
+  document.querySelectorAll('.step').forEach(e => e.classList.toggle('on', e.dataset.s === s));
+}
+
+function drawBar() {
+  const d = +$('delay').value, r = ROUTINES[routine];
+  $('delay-out').textContent = d + ' s';
+  const colors = {SHOOT:'#f5b400', AIM:'#8a8f99', PARK:col(), COLLECT:'#3a9d5d'};
+  const seg = [{w:d, t:d ? 'Wait' : '', bg:'var(--line)', fg:'var(--ink)'}].concat(
+    r.seq(garden()).map(s => ({w:s[3], t:s[0].replace(/_/g, ' ').toLowerCase(), bg:colors[s[0]] || 'var(--ink)', fg:colors[s[0]] === '#f5b400' ? '#111' : '#fff'})));
+  const used = seg.reduce((a, s) => a + s.w, 0);
+  seg.push({w:Math.max(0, 30 - used), t:'', bg:'transparent', fg:'var(--mute)'});
+  $('bar').innerHTML = seg.filter(s => s.w > 0).map(s => `<div title="${s.t}" style="width:${s.w / 30 * 100}%;background:${s.bg};color:${s.fg}">${s.w >= 2 ? s.t : ''}</div>`).join('') +
+    (routine === 'tip' ? '<div style="position:absolute;left:83.3%;top:-4px;bottom:-4px;width:2px;background:var(--ink);border:0"></div>' : '');
+  $('bar-note').textContent = `${r.barNote} Total about ${used.toFixed(1)} s of 30.`;
+}
+
+function render() {
+  const r = ROUTINES[routine];
+  $('title').textContent = r.title; $('lede').textContent = r.lede;
+  $('plan-title').textContent = r.planTitle; $('plan-note').textContent = r.planNote;
+  $('steps').innerHTML = r.steps.map(s => `<div class="step" data-s="${s.s}"><h3>${s.t}</h3><div>${s.d}</div><div class="go">${s.go}</div></div>`).join('');
+  $('garden-ctl').style.display = routine === 'tip' ? '' : 'none';
+  $('delay').max = routine === 'tip' ? 10 : 20;
+  $('delay').value = routine === 'tip' ? 0 : 15;
+  ['b-tip', 'b-lp'].forEach(id => $(id).setAttribute('aria-pressed', String((id === 'b-tip') === (routine === 'tip'))));
+  $('b-red').setAttribute('aria-pressed', String(red));
+  $('b-blue').setAttribute('aria-pressed', String(!red));
+  stop(); tipped = false; $('shots').innerHTML = '';
+  drawHive(); drawRoute(); drawBar(); setState('INIT'); setScore(0, 'points so far');
+}
+
+function stop() { if (anim) cancelAnimationFrame(anim); anim = null; }
+
+function play() {
+  stop(); tipped = false; drawHive(); $('shots').innerHTML = '';
+  const p = pts(), seq = ROUTINES[routine].seq(garden()), MS = 420;
+  const wait = Math.min(+$('delay').value, 15) * 120;
+  const ends = []; let acc = wait;
+  seq.forEach(s => { acc += s[3] * MS; ends.push(acc); });
+  const lastShoot = seq.map(s => s[0]).lastIndexOf('SHOOT');
+  const last = p[seq[seq.length - 1][2]];
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    tipped = routine === 'tip'; drawHive(); placeRobot(last.x, last.y, last.h); setState('DONE');
+    setScore(routine === 'tip' ? 28 : 8, 'points at the end of AUTO'); return;
+  }
+  let t0 = null;
+  const tick = ts => {
+    if (t0 === null) t0 = ts;
+    const e = ts - t0;
+    if (e < wait) { setState('DELAY'); $('pose').textContent = `waiting ${Math.ceil(+$('delay').value * (1 - e / wait))} s`; anim = requestAnimationFrame(tick); return; }
+    const k = ends.findIndex(v => e < v);
+    if (k === -1) {
+      $('shots').innerHTML = ''; placeRobot(last.x, last.y, last.h); setState('DONE');
+      setScore(routine === 'tip' ? 28 : 8, routine === 'tip' ? 'TIP 20 + PARK 5 + LEAVE 3' : 'PARK 5 + LEAVE 3');
+      anim = null; return;
+    }
+    const [s, i, j, dur] = seq[k], start = k ? ends[k - 1] : wait, u = (e - start) / (dur * MS);
+    const a = p[i], b = p[j], ease = u < 0.5 ? 2 * u * u : 1 - ((-2 * u + 2) ** 2) / 2;
+    setState(s);
+    placeRobot(a.x + (b.x - a.x) * ease, a.y + (b.y - a.y) * ease, a.h + (b.h - a.h) * ease);
+    if (s === 'SHOOT') {
+      const c = cellPos(), f = (u * 4) % 1;
+      $('shots').innerHTML = `<circle cx="${a.x + (c.x - a.x) * f}" cy="${sy(a.y + (c.y - a.y) * f)}" r="${1.6 + Math.sin(f * Math.PI) * 1.6}" fill="#f5b400" stroke="#111" stroke-width="0.3"/>`;
+    } else $('shots').innerHTML = '';
+    if (k > lastShoot && lastShoot >= 0 && !tipped) { tipped = true; drawHive(); setScore(20, 'TIP, once enough balls are in'); }
+    anim = requestAnimationFrame(tick);
+  };
+  anim = requestAnimationFrame(tick);
+}
+
+$('b-tip').addEventListener('click', () => { routine = 'tip'; render(); });
+$('b-lp').addEventListener('click', () => { routine = 'lp'; render(); });
+$('b-red').addEventListener('click', () => { red = true; render(); });
+$('b-blue').addEventListener('click', () => { red = false; render(); });
+$('b-play').addEventListener('click', play);
+$('delay').addEventListener('input', drawBar);
+$('garden').addEventListener('change', () => { stop(); drawRoute(); drawBar(); });
+
+render();
+}
+</script>
+</body>
+</html>
