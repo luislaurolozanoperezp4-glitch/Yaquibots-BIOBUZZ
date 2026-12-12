@@ -15,6 +15,8 @@ import com.qualcomm.robotcore.hardware.DcMotor;
  *   A          -> solo backleft   (trasera izquierda)
  *   B          -> solo backright  (trasera derecha)
  *   DPAD ARRIBA -> las 4 ruedas "hacia adelante"
+ *   DPAD DERECHA -> strafe a la derecha (usa la misma mezcla que los TeleOps)
+ *                   Debe verse: FL adelante, BL atrás, FR atrás, BR adelante.
  *
  * Cada rueda debe girar como si empujara el robot HACIA ADELANTE.
  *   - Gira hacia atrás          -> cambia su dirección en DriveConfig.java
@@ -55,10 +57,17 @@ public class MotorDirectionTest extends LinearOpMode {
             while (opModeIsActive()) {
                 boolean all4 = gamepad1.dpad_up;
 
-                frontLeft.setPower (gamepad1.x || all4 ? TEST_POWER : 0);
-                frontRight.setPower(gamepad1.y || all4 ? TEST_POWER : 0);
-                backLeft.setPower  (gamepad1.a || all4 ? TEST_POWER : 0);
-                backRight.setPower (gamepad1.b || all4 ? TEST_POWER : 0);
+                if (gamepad1.dpad_right) {
+                    // Misma mezcla que los TeleOps: strafe puro a la derecha.
+                    DriveConfig.driveMecanum(new DcMotor[]{frontLeft, backLeft, frontRight, backRight},
+                            0, TEST_POWER, 0, 1.0);
+                    telemetry.addLine("STRAFE DERECHA: FL adelante, BL atrás, FR atrás, BR adelante");
+                } else {
+                    frontLeft.setPower (gamepad1.x || all4 ? TEST_POWER : 0);
+                    frontRight.setPower(gamepad1.y || all4 ? TEST_POWER : 0);
+                    backLeft.setPower  (gamepad1.a || all4 ? TEST_POWER : 0);
+                    backRight.setPower (gamepad1.b || all4 ? TEST_POWER : 0);
+                }
 
                 telemetry.addLine("Cada rueda debe empujar HACIA ADELANTE.");
                 telemetry.addLine("X=FL  Y=FR  A=BL  B=BR  DPAD ARRIBA=todas");
